@@ -1,0 +1,53 @@
+{
+  "name": "libraryhub",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:db": "supabase test db --local",
+    "test:race": "node --env-file-if-exists=.env.local --test tests/integration/race.test.mjs",
+    "test:integration": "node --env-file-if-exists=.env.local --test tests/integration/api.test.mjs",
+    "test:e2e": "node --env-file-if-exists=.env.local scripts/test-e2e.mjs",
+    "demo:user": "node --env-file-if-exists=.env.local scripts/create-demo-user.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "docs:pdf": "node --env-file-if-exists=.env.local scripts/export-brd.mjs",
+    "docs:check": "node scripts/check-openapi.mjs",
+    "smoke": "node --env-file-if-exists=.env.local scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.109.0",
+    "@tanstack/react-query": "5.104.1",
+    "lucide-react": "1.70.0",
+    "next": "16.4.5",
+    "radix-ui": "1.8.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.89.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.10.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.5",
+    "markdown-it": "14.1.0",
+    "pg": "8.23.1",
+    "postcss": "8.5.28",
+    "supabase": "3.5.0",
+    "tailwindcss": "3.4.19",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}
