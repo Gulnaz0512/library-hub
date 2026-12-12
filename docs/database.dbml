@@ -1,0 +1,46 @@
+Project LibraryHub {
+  database_type: 'PostgreSQL'
+  Note: 'SQL migrations define functions, roles, constraints and views.'
+}
+
+Table books {
+  id uuid [pk]
+  accession_code text [not null, unique, note: 'Uppercase and immutable']
+  title text [not null]
+  author text [not null]
+  publication_year integer [not null, note: '1 through business year plus one']
+  isbn text
+  category text
+  description text
+  archived_at timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table borrowers {
+  id uuid [pk]
+  member_code text [not null, unique, note: 'Uppercase and immutable']
+  full_name text [not null]
+  email text
+  phone text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table loans {
+  id uuid [pk]
+  book_id uuid [not null]
+  borrower_id uuid [not null]
+  borrowed_at timestamptz [not null]
+  due_date date [not null]
+  returned_at timestamptz
+  created_at timestamptz [not null]
+  Note: 'Unique active book_id where returned_at is null. Due date is within 90 days of the Baku calendar borrowing date. Return timestamps follow borrowing.'
+  indexes {
+    (book_id, borrowed_at, id)
+    (borrower_id, borrowed_at, id)
+  }
+}
+
+Ref: loans.book_id > books.id [delete: restrict]
+Ref: loans.borrower_id > borrowers.id [delete: restrict]

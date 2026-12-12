@@ -1,0 +1,85 @@
+name: LibraryHub CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run docs:check
+
+  full-stack:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      APP_ALLOWED_ORIGINS: http://127.0.0.1:3000
+      LIBRARYHUB_TEST_APP_URL: http://127.0.0.1:3000
+      LIBRARYHUB_LOCAL_DB_TEST: '1'
+      LIBRARYHUB_DEMO_EMAIL: librarian@libraryhub.example
+      LIBRARYHUB_NONSTAFF_EMAIL: visitor@libraryhub.example
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Start isolated Supabase
+        run: |
+          npx supabase start
+          npx supabase status -o env > /tmp/libraryhub-supabase.env
+          set -a
+          source /tmp/libraryhub-supabase.env
+          set +a
+          publishable="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+          secret="${SECRET_KEY:-${SERVICE_ROLE_KEY:-}}"
+          demo_password="$(node -e "console.log(require('node:crypto').randomBytes(24).toString('hex'))")"
+          nonstaff_password="$(node -e "console.log(require('node:crypto').randomBytes(24).toString('hex'))")"
+          echo "::add-mask::$secret"
+          echo "::add-mask::$demo_password"
+          echo "::add-mask::$nonstaff_password"
+          export NEXT_PUBLIC_SUPABASE_URL="$API_URL"
+          export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$publishable"
+          export SUPABASE_SECRET_KEY="$secret"
+          export LIBRARYHUB_DEMO_PASSWORD="$demo_password"
+          export LIBRARYHUB_NONSTAFF_PASSWORD="$nonstaff_password"
+          librarian="$(node scripts/create-demo-user.mjs)"
+          node scripts/create-demo-user.mjs --nonstaff
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$publishable"
+            echo "SUPABASE_SECRET_KEY=$secret"
+            echo "LIBRARIAN_USER_IDS=$librarian"
+            echo "LIBRARYHUB_TEST_DB_URL=$DB_URL"
+            echo "LIBRARYHUB_DEMO_PASSWORD=$demo_password"
+            echo "LIBRARYHUB_NONSTAFF_PASSWORD=$nonstaff_password"
+          } >> "$GITHUB_ENV"
+          rm /tmp/libraryhub-supabase.env
+      - run: npm run test:db
+      - run: npm run test:race
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Production smoke and integration
+        run: |
+          npm start -- --hostname 127.0.0.1 > /tmp/libraryhub-app.log 2>&1 &
+          trap 'kill $! || true' EXIT
+          curl --silent --show-error --fail --retry 20 --retry-all-errors http://127.0.0.1:3000/api/v1/health
+          npm run test:integration
+          npm run test:e2e
+      - if: always()
+        run: npx supabase stop

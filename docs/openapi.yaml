@@ -1,0 +1,1405 @@
+openapi: 3.1.0
+info:
+  title: LibraryHub API
+  version: 1.0.0
+  description: Same-origin library API with verified staff access.
+servers:
+  - url: /api/v1
+security:
+  - staffSession: []
+paths:
+  /health:
+    get:
+      summary: Process liveness
+      security: []
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+  /books:
+    get:
+      summary: Search the catalog
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          description: Page number.
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Records per page.
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 120
+          description: Case-insensitive title or author substring.
+        - name: year
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Exact publication year.
+        - name: availability
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - all
+              - available
+              - borrowed
+            default: all
+          description: Derived availability.
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 80
+          description: Case-insensitive exact category.
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - title
+              - title-desc
+              - newest
+              - year
+            default: title
+          description: Primary order with an ID tie-breaker.
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Book"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                required:
+                  - data
+                  - meta
+              example:
+                data: []
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 0
+                  totalPages: 0
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+    post:
+      summary: Add a physical copy
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uri
+          description: Exact trusted application origin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookInput"
+            example:
+              accessionCode: LH-3010
+              title: The Lantern Atlas
+              author: Mira Vale
+              publicationYear: 2021
+      responses:
+        "201":
+          description: Created.
+          headers:
+            Location:
+              description: Resource URI.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Book"
+                required:
+                  - data
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "409":
+          $ref: "#/components/responses/HTTP409"
+        "415":
+          $ref: "#/components/responses/HTTP415"
+        "422":
+          $ref: "#/components/responses/HTTP422"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+  /books/{id}:
+    get:
+      summary: Read a visible catalog copy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Resource identifier.
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Book"
+                required:
+                  - data
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "404":
+          $ref: "#/components/responses/HTTP404"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+    patch:
+      summary: Edit allowed book fields
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Resource identifier.
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uri
+          description: Exact trusted application origin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookPatch"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Book"
+                required:
+                  - data
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "404":
+          $ref: "#/components/responses/HTTP404"
+        "409":
+          $ref: "#/components/responses/HTTP409"
+        "415":
+          $ref: "#/components/responses/HTTP415"
+        "422":
+          $ref: "#/components/responses/HTTP422"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+    delete:
+      summary: Delete or archive a copy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Resource identifier.
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uri
+          description: Exact trusted application origin.
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Deletion"
+                required:
+                  - data
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "404":
+          $ref: "#/components/responses/HTTP404"
+        "409":
+          $ref: "#/components/responses/HTTP409"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+  /books/{id}/loans:
+    get:
+      summary: List copy history including archived copies
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Resource identifier.
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          description: Page number.
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Records per page.
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LoanDetails"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                required:
+                  - data
+                  - meta
+              example:
+                data: []
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 0
+                  totalPages: 0
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "404":
+          $ref: "#/components/responses/HTTP404"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+  /borrowers:
+    get:
+      summary: Find borrowers
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          description: Page number.
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Records per page.
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 120
+          description: Case-insensitive name or member code.
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Borrower"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                required:
+                  - data
+                  - meta
+              example:
+                data: []
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 0
+                  totalPages: 0
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+    post:
+      summary: Register a borrower
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uri
+          description: Exact trusted application origin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BorrowerInput"
+            example:
+              memberCode: DEMO-101
+              fullName: Iona Reed
+      responses:
+        "201":
+          description: Created.
+          headers:
+            Location:
+              description: Resource URI.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Borrower"
+                required:
+                  - data
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "409":
+          $ref: "#/components/responses/HTTP409"
+        "415":
+          $ref: "#/components/responses/HTTP415"
+        "422":
+          $ref: "#/components/responses/HTTP422"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+  /borrowers/{id}:
+    get:
+      summary: Read borrower details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Resource identifier.
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Borrower"
+                required:
+                  - data
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "404":
+          $ref: "#/components/responses/HTTP404"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+    patch:
+      summary: Edit borrower details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Resource identifier.
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uri
+          description: Exact trusted application origin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BorrowerPatch"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Borrower"
+                required:
+                  - data
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "404":
+          $ref: "#/components/responses/HTTP404"
+        "415":
+          $ref: "#/components/responses/HTTP415"
+        "422":
+          $ref: "#/components/responses/HTTP422"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+  /borrowers/{id}/loans:
+    get:
+      summary: List history for a borrower
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Resource identifier.
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          description: Page number.
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Records per page.
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LoanDetails"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                required:
+                  - data
+                  - meta
+              example:
+                data: []
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 0
+                  totalPages: 0
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "404":
+          $ref: "#/components/responses/HTTP404"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+  /loans:
+    get:
+      summary: List loans
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          description: Page number.
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Records per page.
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 120
+          description: Case-insensitive book, borrower, accession or member code.
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - active
+              - overdue
+              - returned
+              - all
+            default: active
+          description: Active includes overdue.
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LoanDetails"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+                required:
+                  - data
+                  - meta
+              example:
+                data: []
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 0
+                  totalPages: 0
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+    post:
+      summary: Lend a copy
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uri
+          description: Exact trusted application origin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoanInput"
+            example:
+              bookId: aff8016f-0b6e-4c94-bc4f-e9fe7701a07e
+              borrowerId: 8478417b-5d7e-4a59-aab1-f32b6bb1430c
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Loan"
+                required:
+                  - data
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "404":
+          $ref: "#/components/responses/HTTP404"
+        "409":
+          $ref: "#/components/responses/HTTP409"
+        "415":
+          $ref: "#/components/responses/HTTP415"
+        "422":
+          $ref: "#/components/responses/HTTP422"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+  /loans/{id}/return:
+    post:
+      summary: Record the return
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Resource identifier.
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uri
+          description: Exact trusted application origin.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Loan"
+                required:
+                  - data
+        "400":
+          $ref: "#/components/responses/HTTP400"
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "404":
+          $ref: "#/components/responses/HTTP404"
+        "409":
+          $ref: "#/components/responses/HTTP409"
+        "415":
+          $ref: "#/components/responses/HTTP415"
+        "422":
+          $ref: "#/components/responses/HTTP422"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+  /dashboard:
+    get:
+      summary: Read circulation metrics
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Dashboard"
+                required:
+                  - data
+        "401":
+          $ref: "#/components/responses/HTTP401"
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+  /auth/sign-in:
+    post:
+      summary: Establish a server-verified staff session
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uri
+          description: Exact trusted application origin.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+      responses:
+        "303":
+          description: Redirect to a workspace path or an appropriate login state.
+          headers:
+            Location:
+              schema:
+                type: string
+            Set-Cookie:
+              description: Session cookies after successful Supabase authentication.
+              schema:
+                type: string
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "415":
+          $ref: "#/components/responses/HTTP415"
+        "422":
+          $ref: "#/components/responses/HTTP422"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+  /auth/sign-out:
+    post:
+      summary: End the current session
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uri
+          description: Exact trusted application origin.
+      responses:
+        "303":
+          description: Redirect to login and expire the session cookies.
+        "403":
+          $ref: "#/components/responses/HTTP403"
+        "500":
+          $ref: "#/components/responses/HTTP500"
+        "503":
+          $ref: "#/components/responses/HTTP503"
+components:
+  securitySchemes:
+    staffSession:
+      type: apiKey
+      in: cookie
+      name: lh-staff-session
+      description: Send the marker and all numbered session fragments from the same cookie jar.
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            requestId:
+              type: string
+              format: uuid
+            fieldErrors:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+          required:
+            - code
+            - message
+            - requestId
+      required:
+        - error
+    Meta:
+      type: object
+      additionalProperties: false
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+        - page
+        - pageSize
+        - total
+        - totalPages
+    BookInput:
+      type: object
+      additionalProperties: false
+      properties:
+        accessionCode:
+          type: string
+          maxLength: 40
+        title:
+          type: string
+          maxLength: 200
+        author:
+          type: string
+          maxLength: 160
+        publicationYear:
+          type: integer
+          minimum: 1
+          description: At most the Baku business year plus one.
+        isbn:
+          type:
+            - string
+            - "null"
+          maxLength: 40
+        category:
+          type:
+            - string
+            - "null"
+          maxLength: 80
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 2000
+      required:
+        - accessionCode
+        - title
+        - author
+        - publicationYear
+    BookPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        author:
+          type: string
+          maxLength: 160
+        publicationYear:
+          type: integer
+          minimum: 1
+          description: At most the Baku business year plus one.
+        isbn:
+          type:
+            - string
+            - "null"
+          maxLength: 40
+        category:
+          type:
+            - string
+            - "null"
+          maxLength: 80
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 2000
+      minProperties: 1
+    Book:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        accessionCode:
+          type: string
+        title:
+          type: string
+          maxLength: 200
+        author:
+          type: string
+          maxLength: 160
+        publicationYear:
+          type: integer
+          minimum: 1
+          description: At most the Baku business year plus one.
+        isbn:
+          type:
+            - string
+            - "null"
+          maxLength: 40
+        category:
+          type:
+            - string
+            - "null"
+          maxLength: 80
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 2000
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        availability:
+          type: string
+          enum:
+            - available
+            - borrowed
+      required:
+        - id
+        - accessionCode
+        - title
+        - author
+        - publicationYear
+        - isbn
+        - category
+        - description
+        - createdAt
+        - updatedAt
+        - availability
+    BorrowerInput:
+      type: object
+      additionalProperties: false
+      properties:
+        memberCode:
+          type: string
+          maxLength: 40
+        fullName:
+          type: string
+          maxLength: 160
+        email:
+          type:
+            - string
+            - "null"
+          maxLength: 254
+          format: email
+        phone:
+          type:
+            - string
+            - "null"
+          maxLength: 30
+      required:
+        - memberCode
+        - fullName
+    BorrowerPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        fullName:
+          type: string
+          maxLength: 160
+        email:
+          type:
+            - string
+            - "null"
+          maxLength: 254
+          format: email
+        phone:
+          type:
+            - string
+            - "null"
+          maxLength: 30
+      minProperties: 1
+    Borrower:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        memberCode:
+          type: string
+        fullName:
+          type: string
+          maxLength: 160
+        email:
+          type:
+            - string
+            - "null"
+          maxLength: 254
+          format: email
+        phone:
+          type:
+            - string
+            - "null"
+          maxLength: 30
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - memberCode
+        - fullName
+        - email
+        - phone
+        - createdAt
+        - updatedAt
+    LoanInput:
+      type: object
+      additionalProperties: false
+      properties:
+        bookId:
+          type: string
+          format: uuid
+        borrowerId:
+          type: string
+          format: uuid
+        dueDate:
+          type: string
+          format: date
+      required:
+        - bookId
+        - borrowerId
+    Loan:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookId:
+          type: string
+          format: uuid
+        borrowerId:
+          type: string
+          format: uuid
+        borrowedAt:
+          type: string
+          format: date-time
+        dueDate:
+          type: string
+          format: date
+        returnedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - bookId
+        - borrowerId
+        - borrowedAt
+        - dueDate
+        - returnedAt
+        - createdAt
+    LoanDetails:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookId:
+          type: string
+          format: uuid
+        borrowerId:
+          type: string
+          format: uuid
+        borrowedAt:
+          type: string
+          format: date-time
+        dueDate:
+          type: string
+          format: date
+        returnedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        accessionCode:
+          type: string
+        title:
+          type: string
+        memberCode:
+          type: string
+        fullName:
+          type: string
+        status:
+          type: string
+          enum:
+            - active
+            - overdue
+            - returned
+      required:
+        - id
+        - bookId
+        - borrowerId
+        - borrowedAt
+        - dueDate
+        - returnedAt
+        - createdAt
+        - accessionCode
+        - title
+        - memberCode
+        - fullName
+        - status
+    Dashboard:
+      type: object
+      additionalProperties: false
+      properties:
+        totalCopies:
+          type: integer
+          minimum: 0
+        availableCopies:
+          type: integer
+          minimum: 0
+        activeLoans:
+          type: integer
+          minimum: 0
+        overdueLoans:
+          type: integer
+          minimum: 0
+        borrowerCount:
+          type: integer
+          minimum: 0
+      required:
+        - totalCopies
+        - availableCopies
+        - activeLoans
+        - overdueLoans
+        - borrowerCount
+    Deletion:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        mode:
+          type: string
+          enum:
+            - deleted
+            - archived
+      required:
+        - id
+        - mode
+    Health:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+      required:
+        - status
+    Credentials:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          maxLength: 256
+          format: password
+        next:
+          type: string
+      required:
+        - email
+        - password
+  responses:
+    HTTP400:
+      description: Malformed JSON or invalid path/query parameters.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    HTTP401:
+      description: A verified session is required.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    HTTP403:
+      description: Staff membership or a trusted origin is required.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    HTTP404:
+      description: The resource could not be found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    HTTP409:
+      description: The request conflicts with persisted state.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    HTTP415:
+      description: Unsupported request content type.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    HTTP422:
+      description: Field validation or business rule failure.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    HTTP500:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    HTTP503:
+      description: Setup or upstream service unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
