@@ -39,4 +39,20 @@ The Docker control endpoint stopped responding while another project remained ac
 - `npm run test:e2e -- --timeout 90000` passed in Chromium after making lending form labels explicit and using a case-insensitive status selector. The workflow covered desktop circulation, duplicate borrowing, catalog deletion and archive, mobile navigation, and sign-out.
 - The demo librarian dashboard was opened in the browser. The local process health check returned HTTP 200.
 
-Docker-managed pgTAP and the Supabase CLI schema-type export remain unverified. The runtime files, credentials, and extra demo fixture are ignored by Git.
+Docker-managed pgTAP and the Supabase CLI schema-type export were unverified at that stage. The runtime files, credentials, and extra demo fixture are ignored by Git.
+
+## Pre-deployment Auth CI fix · 13 December 2026
+
+Reproduced the failed GitHub Actions assertion locally on Next.js 16.4.5 in production mode against an isolated Supabase CLI 3.5.0 Docker stack. With the original config, the Auth service disabled the email provider. Two confirmed test users both received HTTP 422 with `email_provider_disabled` directly from the SDK. The Next.js nonstaff sign-in returned `/login?notice=credentials` instead of the expected `/login?notice=denied`. With the fixed config, both accounts authenticated and public signup remained disabled.
+
+| Check | Observed result |
+|---|---|
+| `npm run check` | Lint, strict TypeScript, 14 unit tests, and production build passed. |
+| `npm run docs:check` | OpenAPI validation passed for 12 paths. |
+| `npm run test:db` | 16 pgTAP checks passed. Used `--workdir` to target the isolated local stack. |
+| `npm run test:race` | 1 test passed across three concurrency scenarios. |
+| `npm run test:integration` | 1 suite test passed against `next start`, covering invalid credentials, nonstaff denial, librarian access, closed signup, session refresh, and circulation. |
+| `npm run test:e2e` | 1 Chromium test passed against `next start`, covering circulation and mobile navigation. |
+| Supabase migration CLI | Confirmed version 3.5.0 help lists `--remote=<ref|branch|url>`, `--dry-run`, and `--skip-vault`. |
+
+The hosted Supabase migration, Vercel deployment, and hosted smoke test are still pending. The Supabase CLI schema-type export remains unverified.

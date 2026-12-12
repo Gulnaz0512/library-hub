@@ -31,3 +31,9 @@ At the initial local handoff, the application build, native database checks and 
 ## First publication preparation
 
 The later local demo verified real Auth, PostgREST, API and Chromium workflows. See the follow-up in the [test report](TEST_REPORT.md) for commands and evidence. The bootstrap (`44a001e`), database foundation (`72b3b77`), library workspace (`e856ecf`), and release checks (`4d8a9aa`) were committed locally by phase under the configured Git identity. Credentials, extra demo fixtures and machine-local runtime files are excluded from the repository.
+
+## Pre-deployment Auth CI fix · 13 December 2026
+
+Reproduced the [failed CI sign-in](https://github.com/Gulnaz0512/library-hub/actions/runs/48967359199/job/150610086130) using an isolated Docker Supabase stack and the production Next.js build. The fixture bootstrap created and confirmed both users. The Supabase CLI 3.5.0 alias `auth.email.enable_signup` set `GOTRUE_EXTERNAL_EMAIL_ENABLED=false`, which made the Auth SDK return HTTP 422 with `email_provider_disabled` for both accounts. Next.js redirected to the credentials error before it could check librarian membership.
+
+Enabled email authentication in local config and kept global signup disabled and email confirmation required. Added assertions for invalid credentials, zero session cookies on failed login, and disabled public signup. Retained the existing librarian, nonstaff, session refresh, and database access assertions. The CI workflow suppresses startup credential output and masks local fixture credentials before the test processes run. The deployment runbook now requires explicit remote targeting and a reviewed dry run with the installed CLI. All six requested local checks passed. No cloud deployment or hosted database change was involved.

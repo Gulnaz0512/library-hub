@@ -10,13 +10,17 @@ const supabase = localSupabase();
 const publicKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const connection = new pg.Pool({ connectionString: localDatabase() });
 
+function submitSignIn(email, password) {
+  return fetch(app + '/api/v1/auth/sign-in', {
+    method: 'POST', redirect: 'manual', headers: { Origin: app }, body: new URLSearchParams({ email, password }),
+  });
+}
+
 async function signIn(role) {
   const email = process.env['LIBRARYHUB_' + role + '_EMAIL'];
   const password = process.env['LIBRARYHUB_' + role + '_PASSWORD'];
   assert.ok(email && password && publicKey, 'Local staff and nonstaff environment is required.');
-  const response = await fetch(app + '/api/v1/auth/sign-in', {
-    method: 'POST', redirect: 'manual', headers: { Origin: app }, body: new URLSearchParams({ email, password }),
-  });
+  const response = await submitSignIn(email, password);
   assert.equal(response.status, 303);
   assert.equal(response.headers.get('location'), role === 'DEMO' ? '/dashboard' : '/login?notice=denied');
   const cookie = response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
@@ -60,6 +64,10 @@ test('real Supabase session, access control, API, and circulation', async () => 
     const { payload } = await expectStatus(200, request('/health'));
     assert.deepEqual(payload, { status: 'ok' });
     await expectStatus(401, request('/books'), 'AUTH_REQUIRED');
+    const invalid = await submitSignIn(process.env.LIBRARYHUB_DEMO_EMAIL, randomUUID());
+    assert.equal(invalid.status, 303);
+    assert.equal(invalid.headers.get('location'), '/login?notice=credentials');
+    assert.equal(invalid.headers.getSetCookie().length, 0);
     const nonstaff = await signIn('NONSTAFF');
     await expectStatus(403, request('/loans', { cookie: nonstaff.cookie }), 'STAFF_REQUIRED');
     const { cookie } = await signIn('DEMO');
@@ -123,6 +131,8 @@ test('real Supabase session, access control, API, and circulation', async () => 
     assert.ok(dashboard.overdueLoans <= dashboard.activeLoans);
 
     const client = createClient(supabase, publicKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const signup = await client.auth.signUp({ email: marker.toLowerCase() + '@libraryhub.example', password: randomUUID() });
+    assert.equal(signup.error?.code, 'signup_disabled');
     assert.ok((await client.from('books').select('id')).error, 'Anonymous Data API must reject direct reads.');
     assert.ok((await client.rpc('dashboard_counts')).error, 'Anonymous Data API must reject direct RPC use.');
     const direct = await client.auth.signInWithPassword({ email: nonstaff.email, password: nonstaff.password });
